@@ -10,6 +10,9 @@
         {% bootstrap_form_errors form %}
 
         {% bootstrap_field form.receiver layout="floating" %}
+        {% if form.only_present_helpers %}
+            {% bootstrap_field form.only_present_helpers %}
+        {% endif %}
 
         <div class="row">
             <div class="col-12 col-md-6">

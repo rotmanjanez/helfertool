@@ -50,6 +50,10 @@ class SentMail(models.Model):
         default=False,
     )
 
+    only_present_helpers = models.BooleanField(
+        default=False,
+    )
+
     jobs_all = models.ManyToManyField(
         "registration.Job",
         related_name="sent_mails_all",
@@ -117,10 +121,15 @@ class SentMail(models.Model):
 
         if self.all_helpers_and_coordinators:
             tmp.append(_("All helpers and coordinators"))
+            if self.only_present_helpers:
+                tmp.append(_("Only helpers marked as present"))
             return tmp
 
         if self.all_coordinators:
             tmp.append(_("All coordinators"))
+
+        if self.only_present_helpers:
+            tmp.append(_("Only helpers marked as present"))
 
         for job in self.jobs_all.all():
             tmp.append(_("{}, Helpers and coordinators").format(job.name))

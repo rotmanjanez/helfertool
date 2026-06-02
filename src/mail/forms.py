@@ -9,6 +9,7 @@ from smtplib import SMTPException
 from .models import SentMail, MailDelivery
 from .tracking import new_tracking_event
 
+from registration.models import HelperShift
 from registration.permissions import has_access, ACCESS_MAILS_SEND
 
 
@@ -36,6 +37,8 @@ class MailForm(forms.Form):
         self.shifts = {}
 
         super(MailForm, self).__init__(*args, **kwargs)
+
+        self.can_filter_present_helpers = self._has_present_helpers()
 
         # get all allowed jobs
         choices = []
@@ -84,6 +87,13 @@ class MailForm(forms.Form):
             label=_("Receivers"),
             widget=Select2MultipleWidget,
         )
+
+        if self.can_filter_present_helpers:
+            self.fields["only_present_helpers"] = forms.BooleanField(
+                label=_("Only helpers marked as present"),
+                help_text=_("Send this mail only to helpers with at least one shift marked as present."),
+                required=False,
+            )
 
         self.fields["reply_to"] = forms.ChoiceField(
             choices=reply_to,
@@ -195,11 +205,24 @@ class MailForm(forms.Form):
             sentmail.save()
             raise
 
+    def _has_present_helpers(self):
+        return HelperShift.objects.filter(helper__event=self.event, present=True).exists()
+
+    def _filter_present_helpers(self):
+        return self.can_filter_present_helpers and self.cleaned_data.get("only_present_helpers", False)
+
+    def _present_helper_ids(self):
+        return set(
+            HelperShift.objects.filter(helper__event=self.event, present=True)
+            .values_list("helper_id", flat=True)
+            .distinct()
+        )
+
     def _get_helpers(self, sentmail=None):
         """Get the helpers that would receive the mail.
 
         If `sentmail` if provided the `SentMail` object is updated to contain this info."""
-        receiver_list = self.cleaned_data.get("receiver")
+        receiver_list = self.cleaned_data.get("receiver") or []
 
         tmp = []
 
@@ -208,7 +231,8 @@ class MailForm(forms.Form):
             if receiver == "all":
                 if sentmail:
                     sentmail.all_helpers_and_coordinators = True
-                return self.event.helper_set.distinct()
+                tmp = list(self.event.helper_set.distinct())
+                break
             # all coordinators
             elif receiver == "all-coords":
                 tmp.extend(self.event.all_coordinators)
@@ -232,5 +256,11 @@ class MailForm(forms.Form):
                 tmp.extend(shift_obj.helper_set.all())
                 if sentmail:
                     sentmail.shifts.add(shift_obj)
+
+        if self._filter_present_helpers():
+            if sentmail:
+                sentmail.only_present_helpers = True
+            present_helper_ids = self._present_helper_ids()
+            tmp = [helper for helper in tmp if helper.pk in present_helper_ids]
 
         return tmp

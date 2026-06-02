@@ -48,6 +48,16 @@ msgstr "Andere Adresse"
 msgid "Receivers"
 msgstr "Empfänger:innen"
 
+#: mail/forms.py:90 mail/models.py:130
+msgid "Only helpers marked as present"
+msgstr "Nur als anwesend markierte Helfer:innen"
+
+#: mail/forms.py:91
+msgid "Send this mail only to helpers with at least one shift marked as present."
+msgstr ""
+"Diese E-Mail nur an Helfer:innen senden, bei denen mindestens eine Schicht "
+"als anwesend markiert wurde."
+
 #: mail/forms.py:90 mail/templates/mail/show_mail.html:33
 msgid "Reply to"
 msgstr "Antwort an"
